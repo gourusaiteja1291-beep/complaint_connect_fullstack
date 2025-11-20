@@ -1,0 +1,318 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Student Dashboard - Complaint System</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+  <style>
+    body { background: #f8f9fa; }
+    .sidebar {
+      height: 100vh;
+      background: #6c63ff;
+      color: white;
+      padding-top: 20px;
+      position: fixed;
+      left: 0;
+      top: 0;
+      width: 220px;
+    }
+    .sidebar a {
+      color: white;
+      text-decoration: none;
+      display: block;
+      padding: 10px 20px;
+      border-radius: 6px;
+      margin: 5px 10px;
+      cursor: pointer;
+    }
+    .sidebar a:hover { background: #5848d6; }
+    .content { margin-left: 220px; padding: 20px; }
+    .card { border-radius: 12px; }
+    .hidden { display: none; }
+    .small-muted { font-size: 0.85rem; color: #666; }
+  </style>
+</head>
+<body>
+
+<div class="sidebar">
+  <h4 class="text-center">🎓 Student</h4>
+  <a onclick="showSection('dashboard')">📌 Dashboard</a>
+  <a href="new-complaint.html">📝 File Complaint</a>
+  <a onclick="showSection('myComplaints')">📂 My Complaints</a>
+  <a onclick="showSection('profile')">⚙️ Profile</a>
+  <!-- call the global logout() from auth-utils.js -->
+  <a href="#" onclick="logout(); return false;">🚪 Logout</a>
+</div>
+
+<div class="content">
+  <!-- Top Bar -->
+  <nav class="navbar navbar-light bg-white shadow-sm mb-4 rounded">
+    <div class="container-fluid">
+      <span class="navbar-brand mb-0 h4">Student Dashboard</span>
+      <span class="text-muted" id="welcomeName">Welcome, Student!</span>
+    </div>
+  </nav>
+
+  <!-- Dashboard Section -->
+  <div id="dashboard" class="section">
+    <div class="row g-3 text-center">
+      <div class="col-md-4">
+        <div class="card text-white bg-primary shadow">
+          <div class="card-body">
+            <h5 class="card-title">Total Complaints</h5>
+            <p class="card-text fs-3" id="totalCount">0</p>
+          </div>
+        </div>
+      </div>
+      <div class="col-md-4">
+        <div class="card text-white bg-success shadow">
+          <div class="card-body">
+            <h5 class="card-title">Resolved</h5>
+            <p class="card-text fs-3" id="resolvedCount">0</p>
+          </div>
+        </div>
+      </div>
+      <div class="col-md-4">
+        <div class="card text-white bg-warning shadow">
+          <div class="card-body">
+            <h5 class="card-title">Pending</h5>
+            <p class="card-text fs-3" id="pendingCount">0</p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- My Complaints Section -->
+  <div id="myComplaints" class="section hidden">
+    <div class="card mt-4 shadow">
+      <div class="card-header bg-light">
+        <h5 class="mb-0">My Recent Complaints</h5>
+      </div>
+      <div class="card-body">
+        <table class="table table-striped" id="complaintTable">
+          <thead>
+            <tr>
+              <th>ID</th>
+              <th>Complaint Type</th>
+              <th>Description</th>
+              <th>Status</th>
+              <th>Date</th>
+            </tr>
+          </thead>
+          <tbody id="complaintTableBody">
+            <!-- Loaded dynamically -->
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <!-- Profile Section -->
+  <div id="profile" class="section hidden">
+    <div class="card shadow-sm border-0 rounded-3" style="max-width: 700px;">
+      <div class="row g-0">
+        <div class="col-md-4 d-flex align-items-center justify-content-center p-3">
+          <img src="https://via.placeholder.com/150"
+               class="img-fluid rounded-circle border"
+               alt="Profile Picture" width="150" height="150">
+        </div>
+        <div class="col-md-8">
+          <div class="card-body">
+            <h5 class="card-title" id="profileName"></h5>
+            <p class="text-muted" id="profileDeptLine">B.Tech - Computer Science</p>
+            <table class="table table-borderless">
+              <tbody>
+                <tr><th>Roll No:</th><td id="profileRoll">-</td></tr>
+                <tr><th>Email:</th><td id="profileEmail"></td></tr>
+                <tr><th>Phone:</th><td id="profilePhone"></td></tr>
+                <tr><th>Year:</th><td id="profileYear"></td></tr>
+                <tr><th>Section:</th><td id="profileSection"></td></tr>
+                <tr><th>Hostel:</th><td id="profileHostel"></td></tr>
+              </tbody>
+            </table>
+            <button class="btn btn-primary btn-sm" onclick="showEditProfile()">✏️ Edit Profile</button>
+            <button class="btn btn-outline-secondary btn-sm" onclick="downloadId()">📄 Download ID</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- include auth-utils once (same folder) -->
+<script src="auth-utils.js"></script>
+
+<script>
+  // CONFIG
+  const API_BASE = "http://localhost:5001";
+  const REFRESH_MS = 8000; // poll every 8 seconds (adjust as needed)
+
+  // Ensure only Student role can access this page
+  if (!requireRole('Student')) {
+    // requireRole will redirect to main selector (index.html)
+    // stop further execution by throwing (this prevents UI glimmer)
+    throw new Error('Not authorized');
+  }
+
+  // small helper
+  function escapeHtml(s){ if(!s && s!==0) return ''; return String(s).replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m])); }
+
+  // use getLoggedUser from auth-utils.js (preferred)
+  function getStudent() {
+    try {
+      const u = (typeof getLoggedUser === 'function') ? getLoggedUser() : null;
+      if (u && u.role && (String(u.role).toLowerCase() === 'student')) return u;
+    } catch(e){}
+    // fallback to localStorage directly (defensive)
+    try { const l = JSON.parse(localStorage.getItem('loggedInUser')||'null'); if (l) return l; } catch(e){}
+    // fallback: no student
+    return null;
+  }
+
+  function formatDateShort(dstr) {
+    if (!dstr) return '';
+    const d = new Date(dstr);
+    try {
+      return d.toLocaleDateString('en-IN',{ day:'2-digit', month:'short', year:'numeric' });
+    } catch(e) {
+      return d.toLocaleDateString();
+    }
+  }
+
+  async function fetchAllComplaints(){
+    const res = await fetch(`${API_BASE}/api/complaints`);
+    if (!res.ok) throw new Error('Server error ' + res.status);
+    return await res.json();
+  }
+
+  // Filter complaints that belong to this student.
+  function isComplaintForStudent(c, student) {
+    if (!c || !student) return false;
+    const studentKeys = [
+      (student.rollNo||student.roll_number||student.regNo||'').toString().trim().toLowerCase(),
+      (student.email||'').toString().trim().toLowerCase(),
+      (student.name||'').toString().trim().toLowerCase()
+    ].filter(Boolean);
+
+    // fields on complaint to compare
+    const cvals = [
+      (c.roll_number||c.rollNumber||c.regNo||'').toString().trim().toLowerCase(),
+      (c.email||'').toString().trim().toLowerCase(),
+      (c.name||'').toString().trim().toLowerCase()
+    ].filter(Boolean);
+
+    if (studentKeys.length === 0) return false;
+    // If any studentKey equals any cval => it's theirs
+    for (const sk of studentKeys) {
+      for (const cv of cvals) {
+        if (!cv) continue;
+        if (cv === sk) return true;
+      }
+      // also allow partial match: c.name includes student.name or roll contains
+      if (c.name && student.name && c.name.toLowerCase().includes(student.name.toLowerCase())) return true;
+    }
+    return false;
+  }
+
+  async function loadComplaints() {
+    const tbody = document.getElementById("complaintTableBody");
+    tbody.innerHTML = `<tr><td colspan="5" class="text-center text-muted">Loading...</td></tr>`;
+    const student = getStudent();
+    if (!student) {
+      tbody.innerHTML = `<tr><td colspan="5" class="text-center text-danger">Not logged in as student.</td></tr>`;
+      return;
+    }
+
+    // populate header/profile fields quickly
+    document.getElementById('welcomeName').innerText = `Welcome, ${student.name || 'Student'}!`;
+    document.getElementById('profileName').innerText = student.name || '-';
+    document.getElementById('profileEmail').innerText = student.email || '-';
+    document.getElementById('profilePhone').innerText = student.phone || '-';
+    document.getElementById('profileRoll').innerText = student.rollNo || student.regNo || student.roll_number || '-';
+    document.getElementById('profileYear').innerText = student.year || '-';
+    document.getElementById('profileSection').innerText = student.section || '-';
+    document.getElementById('profileHostel').innerText = student.hostel || '-';
+
+    try {
+      const all = await fetchAllComplaints();
+      const mine = (all || []).filter(c => isComplaintForStudent(c, student));
+
+      const total = mine.length;
+      const resolved = mine.filter(c => (c.status||'').toString().toLowerCase() === 'resolved').length;
+      const pending = total - resolved;
+
+      document.getElementById("totalCount").textContent = total;
+      document.getElementById("resolvedCount").textContent = resolved;
+      document.getElementById("pendingCount").textContent = pending;
+
+      if (mine.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="5" class="text-center text-muted">No complaints filed yet.</td></tr>`;
+        return;
+      }
+
+      tbody.innerHTML = mine.map(c => `
+        <tr>
+          <td>${escapeHtml(c.id)}</td>
+          <td>${escapeHtml(c.type || '')}</td>
+          <td>${escapeHtml(c.desc || '')}</td>
+          <td><span class="badge ${(String(c.status||'').toLowerCase() === 'resolved') ? 'bg-success' : 'bg-warning'}">${escapeHtml(c.status || '')}</span></td>
+          <td>${formatDateShort(c.date || c.created_at || c.assigned_time)}</td>
+        </tr>
+      `).join('');
+
+    } catch (err) {
+      console.error("❌ Error loading complaints:", err);
+      tbody.innerHTML = `<tr><td colspan="5" class="text-center text-danger">Failed to load complaints!</td></tr>`;
+    }
+  }
+
+  // UI helpers
+  function showSection(sectionId) {
+    document.querySelectorAll('.section').forEach(sec => sec.classList.add('hidden'));
+    const el = document.getElementById(sectionId);
+    if (el) el.classList.remove('hidden');
+    if (sectionId === 'myComplaints') loadComplaints();
+  }
+
+  function showEditProfile() { alert('Profile edit feature not implemented yet.'); }
+  function downloadId() { alert('Download ID not implemented yet.'); }
+
+  // Polling & visibility improvements:
+  // - refresh every REFRESH_MS
+  // - refresh when tab/window regains focus (user likely sees changes then)
+  let pollHandle = null;
+  function startPolling() {
+    if (pollHandle) clearInterval(pollHandle);
+    pollHandle = setInterval(() => {
+      loadComplaints().catch(()=>{/* already handled inside */});
+    }, REFRESH_MS);
+  }
+  function stopPolling() {
+    if (pollHandle) { clearInterval(pollHandle); pollHandle = null; }
+  }
+
+  // Init
+  document.addEventListener('DOMContentLoaded', () => {
+    showSection('dashboard');
+    // initial load
+    loadComplaints();
+    startPolling();
+
+    // refresh immediately on focus (good UX: admin resolved while user in other tab)
+    window.addEventListener('focus', () => {
+      loadComplaints().catch(()=>{});
+    });
+
+    // stop polling when page hidden to be respectful to resources
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden) stopPolling();
+      else startPolling();
+    });
+  });
+</script>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+</body>
+</html>

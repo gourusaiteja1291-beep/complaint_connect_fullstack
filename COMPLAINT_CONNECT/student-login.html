@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Student Login - Complaint Connect</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+
+  <style>
+    body {
+      background: linear-gradient(135deg, #6c63ff, #17a2b8);
+      color: #333;
+      font-family: 'Poppins', sans-serif;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 100vh;
+    }
+    .login-card {
+      background: #fff;
+      border-radius: 16px;
+      padding: 40px 30px;
+      box-shadow: 0 8px 20px rgba(0, 0, 0, 0.2);
+      max-width: 420px;
+      width: 100%;
+      text-align: center;
+    }
+    h3 {
+      color: #6c63ff;
+      font-weight: 700;
+    }
+    .form-control, .btn {
+      border-radius: 8px;
+    }
+    .btn-login {
+      background-color: #6c63ff;
+      color: #fff;
+      font-weight: 600;
+    }
+    .btn-login:hover {
+      background-color: #5848d6;
+    }
+    a {
+      color: #6c63ff;
+      text-decoration: none;
+    }
+    a:hover {
+      text-decoration: underline;
+    }
+  </style>
+</head>
+<body>
+
+  <div class="login-card">
+    <h3 class="mb-4">🎓 Student Login</h3>
+    <form id="studentLoginForm">
+      <div class="mb-3 text-start">
+        <label for="studentEmail" class="form-label">Email ID</label>
+        <input type="email" class="form-control" id="studentEmail" placeholder="Enter college email" required>
+      </div>
+
+      <div class="mb-3 text-start">
+        <label for="studentPassword" class="form-label">Password</label>
+        <input type="password" class="form-control" id="studentPassword" placeholder="Enter your password" required>
+      </div>
+
+      <button type="submit" class="btn btn-login w-100">Login</button>
+    </form>
+
+    <p class="mt-3 mb-0">New student? <a href="student-register.html">Register here</a></p>
+    <p class="mt-2"><a href="index.html">⬅️ Back to Home</a></p>
+  </div>
+
+  <script>
+    document.getElementById("studentLoginForm").addEventListener("submit", function (e) {
+      e.preventDefault();
+
+      const email = document.getElementById("studentEmail").value.trim();
+      const password = document.getElementById("studentPassword").value.trim();
+
+      const students = JSON.parse(localStorage.getItem("students")) || [];
+      const student = students.find(s => s.email === email && s.passwordHash === btoa(password));
+
+      if (student) {
+        alert("✅ Login successful!");
+        localStorage.setItem("loggedInUser", JSON.stringify({
+          role: "Student",
+          name: student.name,
+          email: student.email,
+          id: student.id
+        }));
+        window.location.href = "student-dashboard.html"; // redirect to dashboard
+      } else {
+        alert("❌ Invalid credentials or not registered.");
+      }
+    });
+  </script>
+
+</body>
+</html>

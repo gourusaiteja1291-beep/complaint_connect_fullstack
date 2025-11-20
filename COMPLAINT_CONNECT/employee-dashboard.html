@@ -1,0 +1,297 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1"/>
+<title>Employee Dashboard - Complaint System</title>
+<link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+<style>
+  body { background: #f8f9fa; }
+  .sidebar { height: 100vh; background: #17a2b8; color: white; padding-top: 20px; position: fixed; width: 220px; }
+  .sidebar a { color: white; text-decoration: none; display: block; padding: 10px 20px; border-radius: 6px; margin: 5px 10px; cursor: pointer; }
+  .content { margin-left: 220px; padding: 20px; }
+  .hidden { display:none; }
+  .profile-header { background: #138496; color: white; border-radius: 12px 12px 0 0; padding: 20px; }
+  td.assigned-time { white-space: nowrap; text-align: right; font-size: 0.95rem; color: #333; max-width:120px; overflow:hidden; text-overflow:ellipsis; }
+  .status-actions { display:flex; gap:8px; align-items:center; justify-content:flex-end; }
+  .small-muted-time { font-size:0.85rem; color:#666; display:block; text-align:right; }
+  /* ensure the Update button doesn't overlap time: give space */
+  .status-actions .btn { margin-left:4px; }
+  @media (max-width: 720px) {
+    .sidebar { width: 70px; }
+    .content { margin-left: 70px; padding: 12px;}
+  }
+</style>
+</head>
+<body>
+
+<div class="sidebar">
+  <h4 class="text-center">👷 Employee</h4>
+  <a onclick="showSection('dashboard')">📌 Dashboard</a>
+  <a onclick="showSection('myComplaints')">📂 My Complaints</a>
+  <a onclick="showSection('profile')">⚙️ Profile</a>
+  <a href="#" onclick="logout(); return false;">🚪 Logout</a>
+</div>
+
+<div class="content">
+  <nav class="navbar navbar-light bg-white shadow-sm mb-4 rounded">
+    <div class="container-fluid">
+      <span class="navbar-brand mb-0 h4">Employee Dashboard</span>
+      <span class="text-muted" id="welcomeName">Welcome, Employee!</span>
+    </div>
+  </nav>
+
+  <div id="dashboard" class="section">
+    <div class="row g-3">
+      <div class="col-md-3">
+        <div class="card text-white bg-primary shadow" onclick="showSection('myComplaints')">
+          <div class="card-body">
+            <h6 class="card-title">Assigned Complaints</h6>
+            <p class="card-text fs-3" id="assignedCount">0</p>
+          </div>
+        </div>
+      </div>
+      <div class="col-md-3">
+        <div class="card text-white bg-success shadow">
+          <div class="card-body">
+            <h6 class="card-title">Resolved</h6>
+            <p class="card-text fs-3" id="resolvedCount">0</p>
+          </div>
+        </div>
+      </div>
+      <div class="col-md-3">
+        <div class="card text-white bg-warning shadow">
+          <div class="card-body">
+            <h6 class="card-title">Pending</h6>
+            <p class="card-text fs-3" id="pendingCount">0</p>
+          </div>
+        </div>
+      </div>
+      <div class="col-md-3">
+        <div class="card text-white bg-info shadow">
+          <div class="card-body">
+            <h6 class="card-title">Department</h6>
+            <p class="card-text fs-3" id="deptCard">-</p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div id="myComplaints" class="section hidden">
+    <div class="card mt-4 shadow">
+      <div class="card-header bg-light">
+        <h5 class="mb-0">My Assigned Complaints</h5>
+      </div>
+      <div class="card-body">
+        <table class="table table-striped" id="employeeComplaintTable">
+          <thead>
+            <tr>
+              <th>ID</th><th>Student</th><th>Type</th><th>Description</th><th style="width:220px">Status</th><th>Assigned At</th>
+            </tr>
+          </thead>
+          <tbody></tbody>
+        </table>
+
+        <hr>
+        <h5 class="mt-4">Resolved Complaints History</h5>
+        <ul id="resolvedList" class="list-group mt-2"></ul>
+      </div>
+    </div>
+  </div>
+
+  <div id="profile" class="section hidden">
+    <div class="card shadow-sm border-0 rounded-3 mb-3" style="max-width: 700px;">
+      <div class="profile-header d-flex align-items-center">
+        <img src="https://via.placeholder.com/120" class="rounded-circle border me-3" alt="Profile Picture" width="120" height="120">
+        <div>
+          <h4 id="profileName"></h4>
+          <p class="mb-1" id="profileDept"></p>
+          <small class="text-white" id="profileEmail"></small>
+        </div>
+      </div>
+      <div class="card-body">
+        <h6>Contact Info</h6>
+        <ul class="list-group list-group-flush mb-3">
+          <li class="list-group-item">📧 Email: <span id="profileEmail2"></span></li>
+          <li class="list-group-item">📱 Phone: <span id="profilePhone"></span></li>
+          <li class="list-group-item">🏢 Department: <span id="profileDept2"></span></li>
+        </ul>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- include shared auth-utils once -->
+<script src="auth-utils.js"></script>
+
+<script>
+/*
+  Employee dashboard main logic wrapped in IIFE to allow early return
+  without using top-level `return` or `throw` that breaks function definitions.
+*/
+(function () {
+  const API_BASE = "http://localhost:5001";
+  const REFRESH_MS = 15000;
+
+  // If requireRole is missing or check fails, requireRole will redirect to index.html.
+  if (typeof requireRole !== 'function' || !requireRole('Employee')) {
+    // stop further execution safely (requireRole handled redirect)
+    return;
+  }
+
+  function escapeHtml(s){ if(!s && s!==0) return ''; return String(s).replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m])); }
+
+  function getLoggedEmployee() {
+    try {
+      if (typeof getLoggedUser === 'function') {
+        const u = getLoggedUser();
+        if (u && u.name) return u;
+      }
+    } catch(e){}
+    try {
+      const l = JSON.parse(localStorage.getItem('loggedInUser')||'null');
+      if (l && l.name) return l;
+    } catch(e){}
+    const p = new URLSearchParams(window.location.search);
+    if (p.has('employee')) return { name: p.get('employee') };
+    return null;
+  }
+
+  function formatAssignedTime(ts) {
+    if (!ts) return '';
+    const d = new Date(ts);
+    // short localized format to avoid overlap
+    try {
+      return d.toLocaleString('en-IN', { year:'numeric', month:'2-digit', day:'2-digit', hour:'2-digit', minute:'2-digit' });
+    } catch(e) {
+      return d.toLocaleString();
+    }
+  }
+
+  async function fetchComplaints() {
+    const res = await fetch(`${API_BASE}/api/complaints`);
+    if (!res.ok) throw new Error('fetch failed: ' + res.status);
+    return await res.json();
+  }
+
+  async function loadAssignedComplaints(){
+    const tbody = document.querySelector('#employeeComplaintTable tbody');
+    tbody.innerHTML = `<tr><td colspan="6" class="text-center text-muted">Loading complaints...</td></tr>`;
+    const emp = getLoggedEmployee();
+    if (!emp) {
+      tbody.innerHTML = `<tr><td colspan="6" class="text-center text-danger">Not logged in as employee. Use login.</td></tr>`;
+      return;
+    }
+    try {
+      const all = await fetchComplaints();
+      const assigned = (all||[]).filter(c => ((c.assigned_to||c.assignedTo||'').toString().trim().toLowerCase() === (emp.name||'').toString().trim().toLowerCase()));
+      document.getElementById('assignedCount').textContent = assigned.length;
+      const resolved = assigned.filter(x => (x.status||'').toLowerCase() === 'resolved');
+      const pending = assigned.filter(x => ['pending','submitted'].includes((x.status||'').toLowerCase()));
+      document.getElementById('resolvedCount').textContent = resolved.length;
+      document.getElementById('pendingCount').textContent = pending.length;
+      document.getElementById('deptCard').textContent = emp.dept || '-';
+      document.getElementById('welcomeName').textContent = `Welcome, ${emp.name || 'Employee'}!`;
+
+      // profile fields
+      document.getElementById('profileName').textContent = emp.name || 'Employee';
+      document.getElementById('profileEmail').textContent = emp.email || '-';
+      document.getElementById('profileEmail2').textContent = emp.email || '-';
+      document.getElementById('profileDept').textContent = emp.dept || '-';
+      document.getElementById('profileDept2').textContent = emp.dept || '-';
+
+      if (assigned.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="6" class="text-center text-muted">No complaints assigned to you.</td></tr>`;
+      } else {
+        const tbodyHtml = assigned.map(c => {
+          const assignedTime = c.assigned_time || c.assignedTime || c.date || '';
+          const assignedShort = assignedTime ? formatAssignedTime(assignedTime) : '';
+          const status = escapeHtml(c.status||'');
+          const stLower = (c.status||'').toLowerCase();
+          const statusClass = stLower === 'resolved' ? 'success' : stLower === 'assigned' ? 'info' : 'warning';
+          return `<tr>
+            <td>${escapeHtml(c.id)}</td>
+            <td>${escapeHtml(c.name || '')}<br><small class="text-muted">${escapeHtml(c.roll_number || c.rollNumber || '')}</small></td>
+            <td>${escapeHtml(c.type || '')}</td>
+            <td>${escapeHtml(c.desc || '')}</td>
+            <td>
+              <div class="status-actions">
+                <span class="badge bg-${statusClass} me-2">${status}</span>
+                <select id="status-select-${escapeHtml(c.id)}" class="form-select form-select-sm" style="width:120px">
+                  <option ${c.status==='Submitted'?'selected':''}>Submitted</option>
+                  <option ${c.status==='Assigned'?'selected':''}>Assigned</option>
+                  <option ${c.status==='Pending'?'selected':''}>Pending</option>
+                  <option ${c.status==='Resolved'?'selected':''}>Resolved</option>
+                </select>
+                <button class="btn btn-sm btn-success" onclick="employeeUpdateStatus(${escapeHtml(c.id)})">Update</button>
+              </div>
+            </td>
+            <td class="assigned-time"><span class="small-muted-time">${escapeHtml(assignedShort)}</span></td>
+          </tr>`;
+        }).join('');
+        tbody.innerHTML = tbodyHtml;
+      }
+
+      // resolved list
+      const resolvedList = document.getElementById('resolvedList');
+      resolvedList.innerHTML = '';
+      resolved.slice(0,20).forEach(r => {
+        const li = document.createElement('li');
+        li.className = 'list-group-item';
+        li.innerHTML = `<strong>${escapeHtml(r.type||r.desc||'Complaint')}</strong><br><small>${r.assigned_time ? formatAssignedTime(r.assigned_time) : ''}</small>`;
+        resolvedList.appendChild(li);
+      });
+
+    } catch (err) {
+      console.error(err);
+      tbody.innerHTML = `<tr><td colspan="6" class="text-center text-danger">Failed to load complaints</td></tr>`;
+    }
+  }
+
+  async function employeeUpdateStatusInternal(id) {
+    const sel = document.getElementById(`status-select-${id}`);
+    if (!sel) return;
+    const newStatus = sel.value;
+    try {
+      const r = await fetch(`${API_BASE}/api/complaints/${id}`, {
+        method: 'PUT',
+        headers: {'Content-Type':'application/json'},
+        body: JSON.stringify({ status: newStatus })
+      });
+      if (!r.ok) {
+        const txt = await r.text();
+        throw new Error(txt || 'Failed to update');
+      }
+      // refresh
+      await loadAssignedComplaints();
+    } catch (err) {
+      console.error(err);
+      alert('Failed to update status');
+    }
+  }
+
+  // expose functions used from inline onclick attrs
+  window.employeeUpdateStatus = employeeUpdateStatusInternal;
+
+  // expose showSection for sidebar clicks
+  window.showSection = function (id) {
+    document.querySelectorAll('.section').forEach(s=>s.classList.add('hidden'));
+    const el = document.getElementById(id);
+    if (el) el.classList.remove('hidden');
+    if (id === 'myComplaints') loadAssignedComplaints();
+  };
+
+  // init
+  window.addEventListener('DOMContentLoaded', ()=>{
+    showSection('dashboard');
+    const emp = getLoggedEmployee();
+    if (emp && emp.name) document.getElementById('welcomeName').textContent = `Welcome, ${emp.name}!`;
+    loadAssignedComplaints();
+    setInterval(loadAssignedComplaints, REFRESH_MS);
+  });
+
+})(); // end IIFE
+</script>
+</body>
+</html>

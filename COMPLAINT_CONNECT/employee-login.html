@@ -1,0 +1,48 @@
+<!doctype html>
+<html>
+<head><meta charset="utf-8"/><meta name="viewport" content="width=device-width,initial-scale=1"/><title>Employee Login</title>
+<link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+<style>body{background:linear-gradient(135deg,#2bd0d0,#6867ff);min-height:100vh;display:flex;align-items:center;justify-content:center} .card{width:420px;padding:20px;border-radius:12px}</style>
+</head>
+<body>
+  <div class="card shadow bg-white">
+    <h3 class="text-center mb-3">👷 Employee Login</h3>
+    <div id="m"></div>
+    <input id="email" class="form-control mb-2" placeholder="Email" />
+    <input id="password" type="password" class="form-control mb-2" placeholder="Password" />
+    <button id="btn" class="btn btn-primary w-100">Login</button>
+    <p class="mt-3 text-center">New employee? <a href="employee-register.html">Register here</a></p>
+  </div>
+
+<script>
+const API_BASE = "http://localhost:5001";
+const msg = document.getElementById('m');
+document.getElementById('btn').addEventListener('click', async ()=>{
+  msg.innerHTML = '';
+  const email = document.getElementById('email').value.trim();
+  const password = document.getElementById('password').value;
+  if (!email || !password) { msg.innerHTML = '<div class="text-danger">Enter both</div>'; return; }
+  try {
+    const r = await fetch(`${API_BASE}/api/employees/login`, {
+      method: 'POST',
+      headers: {'Content-Type':'application/json'},
+      body: JSON.stringify({ email, password })
+    });
+    if (!r.ok) {
+      const t = await r.json().catch(()=>null);
+      msg.innerHTML = `<div class="text-danger">${(t && t.error) || 'Invalid credentials'}</div>`;
+      return;
+    }
+    const user = await r.json();
+    // store in localStorage for dashboard
+    localStorage.setItem('loggedInUser', JSON.stringify(user));
+    // redirect to employee dashboard
+    location.href = 'employee-dashboard.html';
+  } catch (err) {
+    console.error(err);
+    msg.innerHTML = `<div class="text-danger">Login failed</div>`;
+  }
+});
+</script>
+</body>
+</html>

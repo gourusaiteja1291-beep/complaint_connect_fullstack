@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Complaint Connect - Home</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+  <!-- Bootstrap CSS -->
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;600&display=swap" rel="stylesheet">
+
+  <style>
+    body {
+      font-family: 'Poppins', sans-serif;
+      background: linear-gradient(135deg, #6c63ff, #17a2b8);
+      color: white;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+    }
+    .container {
+      max-width: 800px;
+      background: white;
+      color: #333;
+      padding: 40px 30px;
+      border-radius: 20px;
+      box-shadow: 0 6px 25px rgba(0,0,0,0.15);
+      animation: fadeIn 1s ease-in;
+    }
+    h1 {
+      color: #6c63ff;
+      font-weight: 700;
+    }
+    p {
+      color: #555;
+      font-size: 1.1rem;
+      margin-bottom: 30px;
+    }
+    .role-btn {
+      width: 220px;
+      border-radius: 40px;
+      padding: 12px;
+      margin: 10px;
+      font-size: 1.1rem;
+      font-weight: 600;
+      transition: 0.3s;
+      border: none;
+      color: #fff;
+    }
+    .role-btn:hover {
+      transform: scale(1.05);
+    }
+    .student-btn { background-color: #6c63ff; }
+    .employee-btn { background-color: #17a2b8; }
+    .admin-btn { background-color: #28a745; }
+    footer {
+      margin-top: 40px;
+      color: #eee;
+      font-size: 0.9rem;
+    }
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(20px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+  </style>
+</head>
+<body>
+
+  <div class="container">
+    <h1>Complaint Connect</h1>
+    <p>A unified digital platform to report, track, and resolve complaints efficiently among students, employees, and administrators.</p>
+
+    <div>
+      <button class="role-btn student-btn" onclick="navigate('student-login.html')">🎓 Student Portal</button>
+      <button class="role-btn employee-btn" onclick="navigate('employee-login.html')">👷 Employee Portal</button>
+      <button class="role-btn admin-btn" onclick="navigate('admin-login.html')">🛡️ Admin Portal</button>
+    </div>
+  </div>
+
+  <footer>
+    <p>© 2025 Complaint Connect</p>
+  </footer>
+
+  <script>
+    function navigate(page) {
+      window.location.href = page;
+    }
+  </script>
+
+  <!-- Bootstrap JS -->
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+</body>
+</html>

@@ -1,0 +1,16 @@
+{
+  "name": "complaint-connect-backend",
+  "version": "1.0.0",
+  "description": "Complaint Connect backend",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "dependencies": {
+    "bcrypt": "^5.1.0",
+    "cors": "^2.8.5",
+    "dotenv": "^16.1.4",
+    "express": "^4.18.2",
+    "mysql2": "^3.6.0"
+  }
+}

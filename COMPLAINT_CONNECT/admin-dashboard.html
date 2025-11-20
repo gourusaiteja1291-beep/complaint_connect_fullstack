@@ -1,0 +1,374 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Admin Dashboard - Complaint Connect</title>
+<link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+<link href="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/css/select2.min.css" rel="stylesheet" />
+<style>
+  body { background: #f8f9fa; }
+  .sidebar { height: 100vh; background: #6c63ff; color: white; padding-top: 20px; position: fixed; width: 220px; }
+  .sidebar a { color: white; text-decoration: none; display: block; padding: 10px 20px; border-radius: 6px; margin: 5px 10px; cursor: pointer; }
+  .sidebar a:hover { background: #5848d6; }
+  .content { margin-left: 220px; padding: 20px; }
+  .card { border-radius: 12px; cursor: pointer; }
+  .hidden { display: none; }
+  .profile-header { background: #5848d6; color: white; border-radius: 12px 12px 0 0; padding: 20px; }
+  .alert-fixed { position: fixed; right: 20px; top: 20px; z-index: 2000; min-width: 260px; }
+  .select2-container--default .select2-selection--single { height: 36px; }
+  td.assign-cell { min-width: 320px; }
+  .small-muted { font-size: 0.85rem; color: #666; }
+</style>
+</head>
+<body>
+
+<div class="sidebar">
+  <h4 class="text-center">🛡️ Admin</h4>
+  <a onclick="showSection('dashboard')">📊 Dashboard</a>
+  <a onclick="showSection('manageComplaints')">📝 Manage Complaints</a>
+  <a onclick="showSection('manageUsers')">👥 Manage Users</a>
+  <a onclick="showSection('profile')">⚙️ Profile</a>
+  <!-- use logout provided by auth-utils.js -->
+  <a href="#" onclick="logout(); return false;">🚪 Logout</a>
+</div>
+
+<div class="content">
+  <nav class="navbar navbar-light bg-white shadow-sm mb-4 rounded">
+    <div class="container-fluid">
+      <span class="navbar-brand mb-0 h4">Admin Dashboard</span>
+      <span class="text-muted" id="welcomeName">Welcome, Admin!</span>
+    </div>
+  </nav>
+
+  <div id="alertPlaceholder" class="alert-fixed"></div>
+
+  <div id="dashboard" class="section">
+    <div class="row g-3">
+      <div class="col-md-3">
+        <div class="card text-white bg-primary shadow" onclick="showSection('manageComplaints')">
+          <div class="card-body">
+            <h6 class="card-title">Total Complaints</h6>
+            <p class="card-text fs-3" id="totalComplaints">0</p>
+          </div>
+        </div>
+      </div>
+      <div class="col-md-3">
+        <div class="card text-white bg-success shadow">
+          <div class="card-body">
+            <h6 class="card-title">Resolved</h6>
+            <p class="card-text fs-3" id="totalResolved">0</p>
+          </div>
+        </div>
+      </div>
+      <div class="col-md-3">
+        <div class="card text-white bg-warning shadow">
+          <div class="card-body">
+            <h6 class="card-title">Pending</h6>
+            <p class="card-text fs-3" id="totalPending">0</p>
+          </div>
+        </div>
+      </div>
+      <div class="col-md-3">
+        <div class="card text-white bg-info shadow">
+          <div class="card-body">
+            <h6 class="card-title">Total Users</h6>
+            <p class="card-text fs-3" id="totalUsers">0</p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div id="manageComplaints" class="section hidden">
+    <div class="card mt-4 shadow">
+      <div class="card-header bg-light">
+        <h5 class="mb-0">All Complaints</h5>
+      </div>
+      <div class="card-body">
+        <table class="table table-striped" id="complaintTable">
+          <thead>
+            <tr>
+              <th>ID</th>
+              <th>Student</th>
+              <th>Type</th>
+              <th>Description</th>
+              <th>Status</th>
+              <th>Assign To</th>
+            </tr>
+          </thead>
+          <tbody></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <div id="manageUsers" class="section hidden">
+    <div class="card mt-4 shadow">
+      <div class="card-header bg-light">
+        <h5 class="mb-0">Registered Employees</h5>
+      </div>
+      <div class="card-body">
+        <input type="text" id="searchEmployee" class="form-control mb-3" placeholder="Search employee by name or ID...">
+        <table class="table table-striped" id="employeeTable">
+          <thead>
+            <tr><th>ID</th><th>Name</th><th>Email</th><th>Role</th><th>Department</th></tr>
+          </thead>
+          <tbody></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <div id="profile" class="section hidden">
+    <div class="card shadow-sm border-0 rounded-3 mb-3" style="max-width: 700px;">
+      <div class="profile-header d-flex align-items-center">
+        <img src="https://via.placeholder.com/120" class="rounded-circle border me-3" alt="Profile Picture" width="120" height="120">
+        <div>
+          <h4 id="profileName"></h4>
+          <p class="mb-1">Administrator</p>
+          <small class="text-white" id="profileEmail">admin@example.com</small>
+        </div>
+      </div>
+      <div class="card-body">
+        <ul class="list-group list-group-flush mb-3">
+          <li class="list-group-item">📧 Email: <span id="profileEmail2"></span></li>
+          <li class="list-group-item">📱 Phone: <span id="profilePhone"></span></li>
+          <li class="list-group-item">🏢 Role: Administrator</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- libs -->
+<script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/js/select2.min.js"></script>
+
+<!-- shared auth utilities (single include) -->
+<script src="auth-utils.js"></script>
+
+<script>
+/*
+  Main admin script wrapped in an IIFE so we can early-return if the user is not Admin.
+  Exposes window.showSection and window.assignSelected for inline onclick handlers.
+*/
+(function () {
+  const API_BASE = "http://localhost:5001";
+
+  // If not admin, requireRole will redirect to index.html. Stop further script execution.
+  if (typeof requireRole !== 'function' || !requireRole('Admin')) {
+    // requireRole redirects to index.html when not authorized.
+    // Stop script execution safely.
+    return;
+  }
+
+  // helper: escape user-provided text
+  function escapeHtml(s){ if(!s && s !== 0) return ''; return String(s).replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m])); }
+
+  // show admin info in UI
+  const admin = (typeof getLoggedUser === 'function' ? getLoggedUser() : null) || { name: 'Admin', email: 'admin@example.com' };
+  document.getElementById("welcomeName").innerText = "Welcome, " + (admin.name || 'Admin') + "!";
+  document.getElementById("profileName").innerText = admin.name || 'Admin';
+  document.getElementById("profileEmail").innerText = admin.email || 'admin@example.com';
+  document.getElementById("profileEmail2").innerText = admin.email || 'admin@example.com';
+
+  function showAlert(msg, type = "success", time = 3000) {
+    const holder = document.getElementById("alertPlaceholder");
+    holder.innerHTML = `<div class="alert alert-${type} alert-dismissible fade show">${msg}<button class="btn-close" data-bs-dismiss="alert"></button></div>`;
+    if (time) setTimeout(()=> holder.innerHTML = "", time);
+  }
+
+  // Exported: make showSection available to onclick attributes
+  window.showSection = function showSection(id) {
+    document.querySelectorAll(".section").forEach(s => s.classList.add("hidden"));
+    const el = document.getElementById(id);
+    if (el) el.classList.remove("hidden");
+    if (id === "manageComplaints") loadComplaints();
+    if (id === "manageUsers") loadEmployees();
+  };
+
+  /* ---------- Complaints ---------- */
+  async function loadComplaints(){
+    const tbody = document.querySelector("#complaintTable tbody");
+    tbody.innerHTML = `<tr><td colspan="6" class="text-center text-muted">Loading...</td></tr>`;
+    try {
+      const res = await fetch(`${API_BASE}/api/complaints`);
+      if (!res.ok) throw new Error('Failed to fetch complaints: ' + res.status);
+      const complaints = await res.json();
+      if (!Array.isArray(complaints) || complaints.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="6" class="text-center text-muted">No complaints yet.</td></tr>`;
+        updateCounts(complaints || []);
+        return;
+      }
+
+      const rowsHtml = complaints.map(c => {
+        const assignedTime = c.assigned_time || c.assignedTime || '';
+        const assignedShort = assignedTime ? (new Date(assignedTime)).toLocaleString() : '';
+        const statusClass = String(c.status || '').toLowerCase() === 'resolved' ? "success" : String(c.status || '').toLowerCase() === 'assigned' ? "info" : "warning";
+        return `<tr id="row-${escapeHtml(c.id)}">
+          <td>${escapeHtml(c.id)}</td>
+          <td>${escapeHtml(c.name)}<br><small class="text-muted">${escapeHtml(c.roll_number || c.rollNumber || '')}</small></td>
+          <td>${escapeHtml(c.type || '')}</td>
+          <td>${escapeHtml(c.desc || '')}</td>
+          <td id="status-${escapeHtml(c.id)}"><span class="badge bg-${statusClass}">${escapeHtml(c.status || '')}</span></td>
+          <td class="assign-cell">
+            <div class="d-flex gap-2 align-items-start">
+              <select id="emp-select-${escapeHtml(c.id)}" class="form-select form-select-sm" style="width:220px"></select>
+              <button class="btn btn-sm btn-primary" onclick="assignSelected(${escapeHtml(c.id)})">Assign</button>
+            </div>
+            <div class="mt-1"><small id="assignedTime-${escapeHtml(c.id)}" class="small-muted">${assignedShort ? 'Assigned: '+escapeHtml(assignedShort) : ''}</small></div>
+          </td>
+        </tr>`;
+      }).join('');
+      tbody.innerHTML = rowsHtml;
+      updateCounts(complaints);
+      await populateEmployeeSelects(); // populate after rows exist
+    } catch (err) {
+      console.error(err);
+      tbody.innerHTML = `<tr><td colspan="6" class="text-center text-danger">Failed to load complaints</td></tr>`;
+      showAlert('Failed to load complaints', 'danger');
+    }
+  }
+
+  function updateCounts(complaints){
+    const total = (complaints||[]).length;
+    const resolved = (complaints||[]).filter(c=>String(c.status||'').toLowerCase()==='resolved').length;
+    const pending = (complaints||[]).filter(c=>String(c.status||'').toLowerCase()==='pending').length;
+    document.getElementById("totalComplaints").innerText = total;
+    document.getElementById("totalResolved").innerText = resolved;
+    document.getElementById("totalPending").innerText = pending;
+  }
+
+  /* ---------- Employees (with load) ---------- */
+  let EMP_CACHE = [];
+
+  async function fetchEmployeesWithLoad(){
+    try{
+      const r = await fetch(`${API_BASE}/api/employees-with-load`);
+      if (!r.ok) throw new Error('Failed to fetch employees: ' + r.status);
+      const rows = await r.json();
+      EMP_CACHE = Array.isArray(rows) ? rows : [];
+      return EMP_CACHE;
+    } catch(e){
+      console.error('fetchEmployeesWithLoad error', e);
+      EMP_CACHE = [];
+      return EMP_CACHE;
+    }
+  }
+
+  async function populateEmployeeSelects(){
+    const employees = await fetchEmployeesWithLoad();
+    const options = employees.length === 0
+      ? `<option value="">No employees available</option>`
+      : `<option value="">-- choose --</option>` + employees.map(e => {
+          const id = escapeHtml(e.emp_id || e.empId || '');
+          const name = escapeHtml(e.name || '');
+          const load = typeof e.active_load !== 'undefined' ? ` (${escapeHtml(String(e.active_load))})` : '';
+          return `<option value="${escapeHtml(e.name)}">${name}${id ? ' — ' + id : ''}${load}</option>`;
+        }).join('');
+
+    document.querySelectorAll("[id^='emp-select-']").forEach(sel => {
+      sel.innerHTML = options;
+      try {
+        // select2 init (safe fallback if jQuery/select2 not loaded)
+        if (window.jQuery && $(sel).select2) {
+          $(sel).select2({ width: '220px', dropdownParent: $(sel).parent() });
+        }
+      } catch(e) {
+        // ignore select2 init errors
+      }
+    });
+  }
+
+  /* Assign complaint to selected employee (exported below) */
+  async function assignSelectedLocal(complaintId){
+    const sel = document.getElementById(`emp-select-${complaintId}`);
+    if (!sel) return showAlert('No select found', 'danger');
+    const chosenName = sel.value;
+    if (!chosenName) return showAlert('Please choose an employee to assign', 'warning');
+
+    try {
+      const r = await fetch(`${API_BASE}/api/complaints/${complaintId}/assign`, {
+        method: 'POST',
+        headers: {'Content-Type':'application/json'},
+        body: JSON.stringify({ employeeName: chosenName })
+      });
+      if (!r.ok) {
+        const text = await r.text();
+        throw new Error(text || 'Assign failed');
+      }
+      const updated = await r.json();
+      // update UI row: status and assigned time
+      const assignedTimeEl = document.getElementById(`assignedTime-${complaintId}`);
+      if (assignedTimeEl) {
+        const at = updated.assigned_time || updated.assignedTime || '';
+        assignedTimeEl.textContent = at ? 'Assigned: ' + (new Date(at)).toLocaleString() : '';
+      }
+      const statusEl = document.getElementById(`status-${complaintId}`);
+      if (statusEl) statusEl.innerHTML = `<span class="badge bg-info">Assigned</span>`;
+      showAlert(`Assigned complaint ${complaintId} to ${chosenName}`, 'success');
+      await populateEmployeeSelects();
+    } catch (err) {
+      console.error('assignSelected error', err);
+      showAlert('Failed to assign: ' + (err.message || err), 'danger');
+    }
+  }
+
+  // Expose assignSelected as global so inline onclick works.
+  window.assignSelected = assignSelectedLocal;
+
+  /* ---------- Load employees table ---------- */
+  async function loadEmployees(){
+    const tbody = document.querySelector('#employeeTable tbody');
+    tbody.innerHTML = `<tr><td colspan="5" class="text-center text-muted">Loading...</td></tr>`;
+    try {
+      const r = await fetch(`${API_BASE}/api/employees`);
+      if (!r.ok) throw new Error('Failed to fetch employees');
+      const rows = await r.json();
+      if (!rows || rows.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="5" class="text-center text-muted">No employees registered yet.</td></tr>`;
+        document.getElementById("totalUsers").innerText = 0;
+        return;
+      }
+      tbody.innerHTML = rows.map(e => `<tr><td>${escapeHtml(e.id)}</td><td>${escapeHtml(e.name)}</td><td>${escapeHtml(e.email||'')}</td><td>${escapeHtml(e.role||'Employee')}</td><td>${escapeHtml(e.dept||'')}</td></tr>`).join('');
+      document.getElementById("totalUsers").innerText = rows.length;
+
+      // search box behaviour
+      const search = document.getElementById('searchEmployee');
+      search.oninput = () => {
+        const filter = search.value.toLowerCase();
+        Array.from(tbody.querySelectorAll('tr')).forEach(row => {
+          row.style.display = row.innerText.toLowerCase().includes(filter) ? '' : 'none';
+        });
+      };
+    } catch (err) {
+      console.error('loadEmployees error', err);
+      tbody.innerHTML = `<tr><td colspan="5" class="text-center text-danger">Failed to load employees</td></tr>`;
+      showAlert('Failed to load employees', 'danger');
+    }
+  }
+
+  /* ---------- Init ---------- */
+  window.addEventListener('DOMContentLoaded', async () => {
+    // Default view
+    showSection('dashboard');
+
+    // Preload counts
+    try {
+      const r = await fetch(`${API_BASE}/api/complaints`);
+      if (r.ok) {
+        const c = await r.json();
+        updateCounts(c);
+      }
+    } catch (e) { /* ignore */ }
+
+    // Preload employees for selects
+    await fetchEmployeesWithLoad();
+  });
+
+})(); // end main IIFE
+</script>
+
+</body>
+</html>

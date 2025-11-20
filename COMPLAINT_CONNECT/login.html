@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"/>
+  <meta name="viewport" content="width=device-width,initial-scale=1"/>
+  <title>Complaint Connect - Login</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+  <style>
+    body { background: #f8f9fa; font-family: Inter, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial; }
+    .login-container { min-height: 100vh; display:flex; align-items:center; justify-content:center; padding:24px; }
+    .login-box { width:100%; max-width:420px; background:#fff; border-radius:12px; box-shadow:0 8px 30px rgba(0,0,0,0.08); padding:28px; }
+    .form-select, .form-control { border-radius:8px; }
+    .btn-login { background: #6c63ff; color:#fff; border-radius:8px; }
+    .btn-login:hover { background:#5848d6; }
+    .error-box { background:#ffecec; color:#9b2c2c; border:1px solid #f1c6c6; padding:12px; border-radius:8px; margin-bottom:12px; display:none; }
+    .small-muted { color:#6b7280; font-size:0.9rem; }
+  </style>
+</head>
+<body>
+  <div class="login-container">
+    <div class="login-box">
+      <h3 class="text-center mb-3">Complaint Connect Login</h3>
+      <p class="small-muted text-center mb-3">Choose role and sign in with your credentials</p>
+
+      <div id="error" class="error-box" role="alert"></div>
+
+      <form id="loginForm" autocomplete="off">
+        <div class="mb-3">
+          <label for="role" class="form-label">Login as</label>
+          <!-- store canonical roles (capitalized) so role-guards see consistent values -->
+          <select class="form-select" id="role" name="role" required>
+            <option value="" disabled selected>Choose your role</option>
+            <option value="Student">Student</option>
+            <option value="Employee">Employee</option>
+            <option value="Admin">Admin</option>
+          </select>
+        </div>
+
+        <div class="mb-3">
+          <label for="username" class="form-label">Username / Email</label>
+          <input type="text" id="username" class="form-control" placeholder="Enter username or email" required>
+        </div>
+
+        <div class="mb-3">
+          <label for="password" class="form-label">Password</label>
+          <input type="password" id="password" class="form-control" placeholder="Enter password" required>
+        </div>
+
+        <div class="d-grid mb-2">
+          <button type="submit" class="btn btn-login">Login</button>
+        </div>
+
+        <div class="text-center">
+          <small class="small-muted">Forgot password? <a href="#">Reset here</a></small>
+        </div>
+      </form>
+    </div>
+  </div>
+
+<script>
+/*
+  Updated client-side login:
+  - Stores loggedInUser object in localStorage as { role: "Employee"|"Admin"|"Student", name, email, emp_id?, dept? }
+  - Redirects to respective dashboard page after login
+  - This is deliberately client-side (mock auth). If you want server-side auth, tell me and I will add API calls.
+*/
+
+const form = document.getElementById('loginForm');
+const errEl = document.getElementById('error');
+
+function showError(msg) {
+  errEl.style.display = 'block';
+  errEl.textContent = msg;
+  setTimeout(() => { errEl.style.display = 'none'; }, 6000);
+}
+
+// Helper: canonicalize username for comparison (lowercase trimmed)
+function norm(s){ return (s||'').toString().trim().toLowerCase(); }
+
+form.addEventListener('submit', async (e) => {
+  e.preventDefault();
+
+  const role = document.getElementById('role').value;        // "Admin" | "Employee" | "Student"
+  const username = document.getElementById('username').value.trim();
+  const password = document.getElementById('password').value;
+
+  if (!role) return showError('Please select a role to login.');
+
+  // NOTE: Right now this is local / mocked validation to match your existing flow.
+  // Replace this block with a fetch(...) to your backend login endpoint if you later add server auth.
+
+  // --- Simple example credentials used for local testing ---
+  // Admin: admin / admin123
+  // Student: deepthi / student123
+  // Employee: ravi / employee123
+  // You can adjust these or replace with real API calls.
+
+  const uname = norm(username);
+  const pw = password || '';
+
+  let ok = false;
+  let userObj = null;
+
+  if (role === 'Admin') {
+    if (uname === 'admin' && pw === 'admin123') {
+      ok = true;
+      userObj = { role: 'Admin', name: 'Admin User', email: 'admin@example.com' };
+    }
+  } else if (role === 'Student') {
+    if ((uname === 'deepthi' || uname === 'deepthikoppula10@gmail.com') && pw === 'student123') {
+      ok = true;
+      userObj = { role: 'Student', name: 'Sai Deepthi Koppula', email: 'deepthikoppula10@gmail.com' };
+    }
+  } else if (role === 'Employee') {
+    // local test employee credential
+    if ((uname === 'ravi' || uname === 'yamartinarasimha@vit.ac.in') && pw === 'employee123') {
+      ok = true;
+      userObj = { role: 'Employee', name: 'Ravi Kumar', email: 'yamartinarasimha@vit.ac.in', emp_id: 'EMP001', dept: 'Support' };
+    }
+  }
+
+  if (!ok) {
+    // If you have a backend, here you would call it and check the response.
+    // Example (if implemented): const res = await fetch('/api/auth/login', {...})
+    return showError('Invalid credentials or user not registered. If you just registered, please login using the newly created credentials.');
+  }
+
+  // Save canonical user object for role checks in dashboards
+  try {
+    localStorage.setItem('loggedInUser', JSON.stringify(userObj));
+  } catch (e) {
+    console.error('Failed to save user to localStorage', e);
+  }
+
+  // Redirect to dashboard according to role (use replace() so back button won't return to login)
+  if (userObj.role === 'Admin') {
+    window.location.replace('admin-dashboard.html');
+  } else if (userObj.role === 'Employee') {
+    window.location.replace('employee-dashboard.html');
+  } else {
+    window.location.replace('student-dashboard.html');
+  }
+});
+</script>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+</body>
+</html>
